@@ -43,6 +43,9 @@ all = [
   "viser @ git+https://github.com/nv-tlabs/kimodo-viser.git",
   "py-soma-x @ git+https://github.com/NVlabs/SOMA-X.git"
 ]
+test = [
+  "pytest>=8",
+]
 
 [project.scripts]
 kimodo_gen = "kimodo.scripts.generate:main"
@@ -68,3 +71,10 @@ line-length = 120
 known-first-party = ["kimodo"]
 known-third-party = ["torch", "numpy", "pytorch_lightning", "wandb", "tqdm"]
 force-sort-within-sections = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "gpu: needs a ROCm/CUDA GPU",
+  "slow: loads full models from Hugging Face",
+]

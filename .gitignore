@@ -158,3 +158,8 @@ onelogger.err
 
 # deploy files
 /helm-library
+
+# ROCm port
+.venv-rocm/
+.superpowers/
+out/
