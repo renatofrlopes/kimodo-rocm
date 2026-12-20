@@ -16,13 +16,13 @@
 - Prior art:
   - `JadenChun/kimodo` branch `rocm-wsl-port` (fetched locally as `jadenchun/rocm-wsl-port`): WSL2 Docker setup + a fix replacing a broadcasted batched matmul in `kimodo/viz/{smplx,soma}_skin.py::lbs`, which returns **wrong results on ROCm 7.2 / PyTorch 2.9 / gfx1201**. Apache-2.0 → reusable with attribution.
   - `asafdubaa/nvidia-kimodo-amd-rocm` (MIT): Windows `.bat` installer using AMD's Windows ROCm PyTorch wheels on Python 3.12, tested on RX 9070 XT. Script-only; no code fixes.
-- This machine: AMD Radeon RX 9070 (gfx1201, 16 GB) + Ryzen iGPU, Windows 11, system Python 3.14 (unsupported by the ROCm wheels), no WSL.
+- Target: AMD Radeon RX 9070 (gfx1201, 16 GB) on Windows 11, native (no WSL). AMD's Windows ROCm wheels need Python 3.12.
 - CUDA touchpoints upstream: `"cuda:0" if torch.cuda.is_available()` in `kimodo/demo/app.py:57`, `kimodo/scripts/generate.py:277`, `benchmark/*.py`; TF32 toggles in `kimodo/skeleton/kinematics.py:243-262` (harmless no-op on ROCm); `check_cuda_health` string match on `"CUDA error"` in `kimodo/demo/app.py:502-524`; SDPA mask branch `device.type == "cuda"` in `kimodo/model/llm2vec/models/*` (still correct on ROCm). The repo has no `tests/` directory.
 - VRAM: upstream needs ~17 GB with the bf16 text encoder on GPU, so on a 16 GB card the encoder must run on CPU (`TEXT_ENCODER_DEVICE=cpu`, upstream-supported, <3 GB VRAM).
 
 ## Global Constraints
 
-- Python **3.12 x64** only for the ROCm venv; venv lives at `E:\kimodo-rocm\.venv-rocm` and is git-ignored.
+- Python **3.12 x64** only for the ROCm venv; venv lives at `.venv-rocm` in the repository root and is git-ignored.
 - Torch comes only from AMD's Windows ROCm wheel index (the URL is pinned in `rocm/requirements-rocm.txt`); never `pip install torch` from PyPI into this venv.
 - GPU device selection stays `"cuda"` / `"cuda:0"`; do not introduce a `"hip"` device string.
 - Every upstream file we change gets a one-line header comment `# Modified for ROCm support by the kimodo-rocm project.` (Apache-2.0 §4b). Code taken from `JadenChun/kimodo` is credited in `NOTICE-ROCm.md`.
@@ -171,7 +171,7 @@ def test_backend_selects_discrete_gpu(gpu_device):
 - [ ] **Step 3: Implement the three scripts.** `start_demo.ps1` dot-sources `kimodo_env.ps1`, activates `.venv-rocm`, prints `kimodo.backend.describe()`, runs `kimodo_demo`. `generate.ps1` does the same and forwards `$args` to `kimodo_gen`.
 - [ ] **Step 4: Run** — Expected: 2 passed. Then `rocm\start_demo.ps1` and open `http://localhost:7860`: generate one SOMA motion, mesh renders correctly.
 - [ ] **Step 5: Write `README_ROCM.md`** (unofficial/not affiliated notice; requirements: Windows 11, RX 9000-series / ROCm-7.2-supported Radeon, Adrenalin driver for ROCm 7.2, Python 3.12; setup → test → launch commands; why the text encoder is on CPU; model-license table incl. SMPL-X R&D restriction and Llama 3 license) and `NOTICE-ROCm.md` (upstream Apache-2.0 notice, list of modified files, JadenChun credit, asafdubaa inspiration).
-- [ ] **Step 6: Run the full suite** `python -m pytest -v` — Expected: all pass (slow/gpu included on this machine); also `python -m pytest -m "not gpu"` passes, proving CPU behavior unchanged.
+- [ ] **Step 6: Run the full suite** `python -m pytest -v` — Expected: all pass (slow/gpu included on a ROCm machine); also `python -m pytest -m "not gpu"` passes, proving CPU behavior unchanged.
 - [ ] **Step 7: Commit and push** — `git commit -m "rocm: launchers, docs, attribution" && git push -u origin rocm-port`
 
 ---

@@ -35,8 +35,8 @@ Other Radeon cards that AMD's Windows ROCm 7.2.1 supports should work, but are u
 ## Setup
 
 ```powershell
-git clone <this repository> E:\kimodo-rocm
-cd E:\kimodo-rocm
+git clone https://github.com/renatofrlopes/kimodo-rocm.git
+cd kimodo-rocm
 powershell -ExecutionPolicy Bypass -File rocm\setup_venv.ps1
 ```
 

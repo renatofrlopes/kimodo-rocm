@@ -62,7 +62,7 @@ def test_launcher_selects_a_discrete_gpu(gpu_device):
 
 @pytest.mark.gpu
 def test_stale_hip_visible_devices_does_not_hide_gpu(gpu_device):
-    """This machine shipped with a user-level HIP_VISIBLE_DEVICES=1 that hid the only ROCm GPU."""
+    """A stale HIP_VISIBLE_DEVICES (e.g. "1" when ROCm lists one GPU) must not hide the card."""
     assert run_probe(HIP_VISIBLE_DEVICES="1")["AVAILABLE"] == "True"
 
 
