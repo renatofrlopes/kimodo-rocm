@@ -5,8 +5,9 @@
 Upstream computed the per-vertex transform with a broadcasted batched matmul
 (``affine[..., V, W, 3, 4] @ vertex[..., V, 1, 4, 1]``). On ROCm 7.2 / PyTorch 2.9 / gfx1201
 (Radeon RX 9000 series) that call returns wrong values, which shows up as a distorted body mesh.
-The multiply-and-sum below is mathematically identical and correct on CPU, CUDA and HIP.
-Workaround first published by JadenChun in the ``rocm-wsl-port`` branch of a kimodo fork.
+Replacing the matmul with element-wise multiply-and-sum avoids it (workaround first published by
+JadenChun in the ``rocm-wsl-port`` branch of a kimodo fork). Here the joint transforms are also blended
+one influence at a time, so no ``[..., V, W, 3, 4]`` tensor is built: peak memory stays below upstream's.
 """
 
 import torch
@@ -29,7 +30,10 @@ def linear_blend_skin(
     Returns:
         Skinned vertices ``[..., V, 3]``.
     """
+    # Blend the joint transforms per vertex: sum_w weight[v, w] * affine[joint(v, w)] -> [..., V, 3, 4].
+    blended = None
+    for k in range(lbs_indices.shape[-1]):
+        term = affine_mat[..., lbs_indices[:, k], :, :] * lbs_weights[..., k, None, None]
+        blended = term if blended is None else blended.add_(term)
     homogeneous = torch.cat([bind_vertices, torch.ones_like(bind_vertices[..., 0:1])], dim=-1)  # [..., V, 4]
-    joint_affines = affine_mat[..., lbs_indices, :, :]  # [..., V, W, 3, 4]
-    per_influence = (joint_affines * homogeneous[..., None, None, :]).sum(dim=-1)  # [..., V, W, 3]
-    return (per_influence * lbs_weights[..., None]).sum(dim=-2)  # [..., V, 3]
+    return (blended * homogeneous[..., None, :]).sum(dim=-1)  # [..., V, 3]

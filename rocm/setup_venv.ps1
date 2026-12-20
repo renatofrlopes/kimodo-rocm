@@ -41,9 +41,17 @@ $env:SKIP_MOTION_CORRECTION_IN_SETUP = "1"
 Invoke-Checked $Py @("-m", "pip", "install", "-e", "$Root[all,test]")
 Remove-Item Env:SKIP_MOTION_CORRECTION_IN_SETUP
 
-$env:CMAKE_GENERATOR = "Visual Studio 17 2022"
+# MotionCorrection: prefer MSVC (newest installed Visual Studio / Build Tools with C++). Without it, upstream's
+# setup.py falls back to MinGW when g++ is on PATH.
+. (Join-Path $PSScriptRoot "cmake_generator.ps1")
+$generator = Get-VsGenerator
+if ($generator) {
+    $env:CMAKE_GENERATOR = $generator
+} elseif (-not (Get-Command g++ -ErrorAction SilentlyContinue)) {
+    throw "No C++ compiler found. Install Visual Studio Build Tools with the 'Desktop development with C++' workload."
+}
 Invoke-Checked $Py @("-m", "pip", "install", (Join-Path $Root "MotionCorrection"))
-Remove-Item Env:CMAKE_GENERATOR
+Remove-Item Env:CMAKE_GENERATOR -ErrorAction SilentlyContinue
 
 # Pre-build viser's web client with the system Node.js. viser's own first-run build calls `npm`
 # without `.cmd` and fails on Windows with "WinError 193"; a finished build makes it skip that step.

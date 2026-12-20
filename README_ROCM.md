@@ -25,7 +25,8 @@ Other Radeon cards that AMD's Windows ROCm 7.2.1 supports should work, but are u
 
 - Windows 11 and an AMD Adrenalin driver recent enough for ROCm 7.2.1.
 - Python 3.12 x64 (from python.org, or `uv python install 3.12`).
-- Visual Studio 2022 Build Tools (C++ workload) and CMake, to build the MotionCorrection extension.
+- Visual Studio 2019, 2022 or 2026 (or its Build Tools) with the C++ workload, and CMake, to build the
+  MotionCorrection extension.
 - Node.js LTS (with npm) on PATH, to build the demo's 3D viewer once during setup.
 - About 8 GB of disk for the ROCm SDK, PyTorch and dependencies, plus about 16 GB for the text-encoder model.
 - At least 32 GB of RAM if the text encoder runs on the CPU (the default, see below).
@@ -78,9 +79,9 @@ Both launchers dot-source `rocm\kimodo_env.ps1`, which changes only that PowerSh
   integrated.
 - `rocm/`: Windows setup script and launchers. `tests/`: CPU-vs-GPU parity tests.
 
-Results on NVIDIA GPUs and on CPU are unchanged and the same tests pass on CPU. One cost: the new skinning
-needs about a third more peak memory while skinning a mesh (about 4 GB instead of 3 GB for a 64-frame SMPL-X
-chunk).
+Results on NVIDIA GPUs and on CPU are unchanged and the same tests pass on CPU. The new skinning also uses
+less GPU memory and time than upstream's: for a 64-frame SMPL-X chunk on the RX 9070, 0.12 GiB and 19 ms
+instead of 2.6 GiB and 71 ms.
 
 ## Tests
 

@@ -62,11 +62,11 @@ def is_fatal_gpu_error(message: str) -> bool:
     return any(marker in message for marker in _FATAL_GPU_ERROR_MARKERS)
 
 
-def describe() -> str:
-    """One line describing torch, its GPU runtime and device 0."""
+def describe(index: int = 0) -> str:
+    """One line describing torch, its GPU runtime and device ``index``."""
     runtime = f"HIP {torch.version.hip}" if is_rocm() else f"CUDA {torch.version.cuda}"
-    if torch.cuda.is_available():
-        device = f"{torch.cuda.get_device_name(0)} ({gpu_arch(0)})"
+    if torch.cuda.is_available() and index < torch.cuda.device_count():
+        device = f"{torch.cuda.get_device_name(index)} ({gpu_arch(index)})"
     else:
         device = "no GPU visible (check HIP_VISIBLE_DEVICES and the AMD driver)"
     return f"torch {torch.__version__} | {runtime} | {device}"

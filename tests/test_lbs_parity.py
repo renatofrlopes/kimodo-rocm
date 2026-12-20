@@ -58,3 +58,31 @@ def test_upstream_matmul_on_gpu_is_broken(gpu_device):
     inputs = make_inputs(batch_vertices=False)
     gpu_ref = reference_lbs(*(t.to(gpu_device) for t in inputs))
     torch.testing.assert_close(gpu_ref.cpu(), reference_lbs(*inputs), atol=1e-4, rtol=1e-4)
+
+
+@pytest.mark.gpu
+def test_gpu_peak_memory_not_above_upstream(gpu_device):
+    """SMPL-X-sized chunk (64 frames, 10475 vertices, 55 influences): no more VRAM than the upstream formula."""
+    torch.manual_seed(0)
+    num_joints, num_verts, influences = 55, 10475, 55
+    inputs = (
+        torch.randn(64, num_joints, 3, 4, device=gpu_device),
+        torch.randn(1, num_verts, 3, device=gpu_device),
+        torch.randint(0, num_joints, (num_verts, influences), device=gpu_device),
+        torch.softmax(torch.randn(1, num_verts, influences, device=gpu_device), dim=-1),
+    )
+
+    def peak_bytes(fn):
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
+        base = torch.cuda.memory_allocated()
+        out = fn(*inputs)
+        torch.cuda.synchronize()
+        peak = torch.cuda.max_memory_allocated() - base
+        del out
+        torch.cuda.empty_cache()
+        return peak
+
+    upstream = peak_bytes(reference_lbs)
+    ours = peak_bytes(linear_blend_skin)
+    assert ours <= upstream, f"linear_blend_skin peak {ours / 2**30:.2f} GiB > upstream {upstream / 2**30:.2f} GiB"
