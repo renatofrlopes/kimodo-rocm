@@ -1,3 +1,4 @@
+# Modified for ROCm support by the kimodo-rocm project.
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
@@ -74,6 +75,7 @@ force-sort-within-sections = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+python_files = ["test_*.py"]
 markers = [
   "gpu: needs a ROCm/CUDA GPU",
   "slow: loads full models from Hugging Face",

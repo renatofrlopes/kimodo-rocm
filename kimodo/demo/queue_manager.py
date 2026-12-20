@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the kimodo-rocm project.
 """HF mode user queue and session time limit."""
 
 import math
@@ -9,6 +10,8 @@ from collections.abc import Callable
 from typing import Any
 
 import viser
+
+from kimodo.backend import is_fatal_gpu_error
 
 from .config import DEMO_UI_QUICK_START_MODAL_MD, MAX_SESSION_MINUTES
 
@@ -193,8 +196,8 @@ class QueueManager:
             try:
                 self._setup_demo_for_client(client)
             except RuntimeError as e:
-                if "CUDA error" in str(e):
-                    print(f"CUDA error while setting up client {client_id}: {e}")
+                if is_fatal_gpu_error(str(e)):
+                    print(f"GPU error while setting up client {client_id}: {e}")
                     return
                 raise
             self._start_session_timer(client_id)
@@ -296,8 +299,8 @@ class QueueManager:
         try:
             self._setup_demo_for_client(client)
         except RuntimeError as e:
-            if "CUDA error" in str(e):
-                print(f"CUDA error while setting up client {promoted_id}: {e}")
+            if is_fatal_gpu_error(str(e)):
+                print(f"GPU error while setting up client {promoted_id}: {e}")
                 return
             raise
         self._start_session_timer(promoted_id)

@@ -22,10 +22,15 @@ class StubTextEncoder(torch.nn.Module):
 def load(device: str):
     from kimodo.model import load_model
 
-    try:
+    if device == "cpu":
+        # The CPU load runs first and downloads the checkpoint: skip only when that fails
+        # (no network / no Hugging Face access). GPU-side errors must fail the test.
+        try:
+            model = load_model(MODEL_NAME, device=device, text_encoder=StubTextEncoder())
+        except (OSError, ValueError) as exc:
+            pytest.skip(f"cannot load {MODEL_NAME}: {exc}")
+    else:
         model = load_model(MODEL_NAME, device=device, text_encoder=StubTextEncoder())
-    except Exception as exc:  # no network / no HF access
-        pytest.skip(f"cannot load {MODEL_NAME}: {exc}")
     return model.to(device) if hasattr(model, "to") else model
 
 
@@ -62,3 +67,15 @@ def test_denoiser_single_step_parity(gpu_device):
 
     assert torch.isfinite(gpu_out).all()
     torch.testing.assert_close(gpu_out.cpu(), cpu_out, atol=2e-3, rtol=2e-3)
+
+
+def test_gpu_load_errors_are_not_skipped(monkeypatch):
+    """Only a failed download may skip; a HIP/CUDA error while loading onto the GPU must fail the test."""
+    import kimodo.model
+
+    def fake_load_model(*args, device=None, **kwargs):
+        raise RuntimeError("HIP error: out of memory")
+
+    monkeypatch.setattr(kimodo.model, "load_model", fake_load_model)
+    with pytest.raises(RuntimeError, match="HIP error"):
+        load("cuda:0")

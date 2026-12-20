@@ -11,9 +11,11 @@ from typing import Optional
 
 import numpy as np
 import torch
-
 import viser
+from viser.theme import TitlebarButton, TitlebarConfig, TitlebarImage
+
 from kimodo.assets import DEMO_ASSETS_ROOT
+from kimodo.backend import is_fatal_gpu_error  # noqa: F401 (re-exported)
 from kimodo.model.load_model import load_model
 from kimodo.model.registry import resolve_model_name
 from kimodo.skeleton import SkeletonBase, SOMASkeleton30
@@ -26,7 +28,6 @@ from kimodo.viz.viser_utils import (
     FullbodyKeyframeSet,
     RootKeyframe2DSet,
 )
-from viser.theme import TitlebarButton, TitlebarConfig, TitlebarImage
 
 from . import generation, ui
 from .config import (
@@ -51,15 +52,6 @@ from .config import (
 from .embedding_cache import CachedTextEncoder
 from .queue_manager import QueueManager, UserQueue
 from .state import ClientSession, ModelBundle
-
-
-# Substrings of runtime errors that leave the GPU context unusable (CUDA and ROCm/HIP spellings).
-_FATAL_GPU_ERROR_MARKERS = ("device-side assert", "CUDA error", "HIP error", "hipError")
-
-
-def is_fatal_gpu_error(message: str) -> bool:
-    """True if an error message means the CUDA/HIP context is corrupted and the process must restart."""
-    return any(marker in message for marker in _FATAL_GPU_ERROR_MARKERS)
 
 
 class Demo:

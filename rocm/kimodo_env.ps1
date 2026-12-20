@@ -2,7 +2,7 @@
 # Changes only the current PowerShell process, never the user's saved environment.
 #
 #  - HIP_VISIBLE_DEVICES: ignores any inherited value (a stale one can hide the only ROCm GPU) and
-#    selects the first discrete Radeon. Override with $env:KIMODO_HIP_DEVICE = "<index>".
+#    selects the first GPU that is not integrated. Override with $env:KIMODO_HIP_DEVICE = "<index>".
 #  - TEXT_ENCODER_DEVICE: defaults to "cpu". The bf16 Llama-3-8B text encoder needs ~17 GB of VRAM
 #    together with the motion model, more than a 16 GB card has. Set it to "cuda" yourself on 24 GB+.
 #  - PYTORCH_ALLOC_CONF: expandable segments reduce fragmentation-related out-of-memory errors.
@@ -14,9 +14,7 @@ Remove-Item Env:HIP_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 if ($env:KIMODO_HIP_DEVICE) {
     $env:HIP_VISIBLE_DEVICES = $env:KIMODO_HIP_DEVICE
 } elseif (Test-Path $KimodoPython) {
-    $pick = "import torch; from kimodo.backend import pick_discrete_device_index as p; " +
-            "n = torch.cuda.device_count(); " +
-            "print(p([torch.cuda.get_device_name(i) for i in range(n)]) if n else '')"
+    $pick = "from kimodo.backend import discrete_device_index as d; i = d(); print('' if i is None else i)"
     $ErrorActionPreference_saved = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     $index = (& $KimodoPython -W ignore -c $pick 2>$null | Select-Object -Last 1)

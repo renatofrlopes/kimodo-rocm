@@ -57,7 +57,7 @@ powershell -ExecutionPolicy Bypass -File rocm\generate.ps1 "a person walks forwa
 
 Both launchers dot-source `rocm\kimodo_env.ps1`, which changes only that PowerShell process:
 
-- **`HIP_VISIBLE_DEVICES`** is reset and set to the first discrete Radeon. A stale value inherited from your
+- **`HIP_VISIBLE_DEVICES`** is reset and set to the first GPU that is not integrated. A stale value inherited from your
   environment (for example `1` on a machine where ROCm lists only one GPU) would otherwise hide the card.
   Set `KIMODO_HIP_DEVICE` to force a device index.
 - **`TEXT_ENCODER_DEVICE=cpu`** by default. The bf16 Llama-3-8B text encoder plus the motion model need about
@@ -68,13 +68,19 @@ Both launchers dot-source `rocm\kimodo_env.ps1`, which changes only that PowerSh
 ## What changed from upstream
 
 - `kimodo/viz/lbs.py`: linear blend skinning without the broadcasted batched matmul that returns wrong vertices
-  on ROCm 7.2.1 / gfx1201 at real mesh sizes (77 joints, 10,000+ vertices). Used by the SOMA and SMPL-X skins.
-- `kimodo/demo/app.py`: the GPU health check also recognises HIP runtime errors, so the demo restarts itself
-  after a fatal GPU error on AMD as it does on NVIDIA.
-- `kimodo/backend.py`: reports whether PyTorch is a ROCm or CUDA build and which GPU is in use.
+  on ROCm 7.2.1 / gfx1201 at real mesh sizes (77 joints, 10,000+ vertices). It is used by the SMPL-X skin and the
+  `skin_standard.npz` SOMA skin. The demo's default SOMA mesh (the "SOMA layer") is skinned on the CPU and was
+  never affected.
+- `kimodo/demo/app.py`, `kimodo/demo/queue_manager.py`: GPU error checks also recognise HIP runtime errors. After a
+  fatal GPU error the demo exits with code 1 instead of hanging with a corrupted GPU context; run the launcher
+  again to restart it.
+- `kimodo/backend.py`: reports whether PyTorch is a ROCm or CUDA build, and picks the first GPU that is not
+  integrated.
 - `rocm/`: Windows setup script and launchers. `tests/`: CPU-vs-GPU parity tests.
 
-Upstream behaviour on NVIDIA GPUs and on CPU is unchanged; the same tests pass on CPU.
+Results on NVIDIA GPUs and on CPU are unchanged and the same tests pass on CPU. One cost: the new skinning
+needs about a third more peak memory while skinning a mesh (about 4 GB instead of 3 GB for a 64-frame SMPL-X
+chunk).
 
 ## Tests
 

@@ -11,7 +11,8 @@ from typing import List, Optional
 
 import torch
 
-_IGPU_NAME = re.compile(r"Radeon\(TM\) Graphics|Radeon Graphics$")
+# Integrated Radeons: "Radeon(TM) Graphics", "Radeon 780M Graphics", "Radeon(TM) 8060S Graphics", ...
+_IGPU_NAME = re.compile(r"Radeon(\(TM\))?( \d+[A-Z]*)? Graphics$")
 
 
 def is_rocm() -> bool:
@@ -30,12 +31,35 @@ def gpu_arch(index: int = 0) -> Optional[str]:
     return f"sm_{props.major}{props.minor}"
 
 
-def pick_discrete_device_index(names: List[str]) -> int:
-    """Index of the first device that is not an integrated Radeon GPU, else 0."""
+def pick_discrete_device_index(names: List[str], integrated: Optional[List[bool]] = None) -> int:
+    """Index of the first discrete GPU, else 0.
+
+    ``integrated`` (from ``torch.cuda.get_device_properties(i).is_integrated``) decides when given;
+    otherwise integrated Radeons are recognised by name.
+    """
     for index, name in enumerate(names):
-        if not _IGPU_NAME.search(name):
+        is_igpu = bool(integrated[index]) if integrated is not None else bool(_IGPU_NAME.search(name))
+        if not is_igpu:
             return index
     return 0
+
+
+def discrete_device_index() -> Optional[int]:
+    """Index of the first discrete GPU PyTorch can see, or None without a GPU."""
+    count = torch.cuda.device_count()
+    if count == 0:
+        return None
+    props = [torch.cuda.get_device_properties(i) for i in range(count)]
+    return pick_discrete_device_index([p.name for p in props], [bool(p.is_integrated) for p in props])
+
+
+# Substrings of runtime errors that leave the GPU context unusable (CUDA and ROCm/HIP spellings).
+_FATAL_GPU_ERROR_MARKERS = ("device-side assert", "CUDA error", "HIP error", "hipError")
+
+
+def is_fatal_gpu_error(message: str) -> bool:
+    """True if an error message means the CUDA/HIP context is corrupted and the process must restart."""
+    return any(marker in message for marker in _FATAL_GPU_ERROR_MARKERS)
 
 
 def describe() -> str:
