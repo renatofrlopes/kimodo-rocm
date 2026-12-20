@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the kimodo-rocm project.
 
 import base64
 import os
@@ -10,9 +11,11 @@ from typing import Optional
 
 import numpy as np
 import torch
-
 import viser
+from viser.theme import TitlebarButton, TitlebarConfig, TitlebarImage
+
 from kimodo.assets import DEMO_ASSETS_ROOT
+from kimodo.backend import is_fatal_gpu_error  # noqa: F401 (re-exported)
 from kimodo.model.load_model import load_model
 from kimodo.model.registry import resolve_model_name
 from kimodo.skeleton import SkeletonBase, SOMASkeleton30
@@ -25,7 +28,6 @@ from kimodo.viz.viser_utils import (
     FullbodyKeyframeSet,
     RootKeyframe2DSet,
 )
-from viser.theme import TitlebarButton, TitlebarConfig, TitlebarImage
 
 from . import generation, ui
 from .config import (
@@ -510,7 +512,7 @@ class Demo:
             torch.tensor([1.0], device=self.device) + torch.tensor([1.0], device=self.device)
             return True
         except RuntimeError as e:
-            if "device-side assert" in str(e) or "CUDA error" in str(e):
+            if is_fatal_gpu_error(str(e)):
                 if self._cuda_healthy:
                     self._cuda_healthy = False
                     print("FATAL: CUDA context is corrupted (device-side assert). " "The process must be restarted.")

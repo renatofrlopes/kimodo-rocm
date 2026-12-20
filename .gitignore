@@ -1,3 +1,4 @@
+# Modified for ROCm support by the kimodo-rocm project.
 # debugging files
 debug/
 SMPLX_NEUTRAL.npz
@@ -158,3 +159,8 @@ onelogger.err
 
 # deploy files
 /helm-library
+
+# ROCm port
+.venv-rocm/
+.superpowers/
+out/
