@@ -26,7 +26,7 @@ Other Radeon cards that AMD's Windows ROCm 7.2.1 supports should work, but are u
 - Windows 11 and an AMD Adrenalin driver recent enough for ROCm 7.2.1.
 - Python 3.12 x64 (from python.org, or `uv python install 3.12`).
 - Visual Studio 2019, 2022 or 2026 (or its Build Tools) with the C++ workload, and CMake, to build the
-  MotionCorrection extension.
+  MotionCorrection extension. Without Visual Studio, setup uses MinGW-w64 if `g++` is on PATH.
 - Node.js LTS (with npm) on PATH, to build the demo's 3D viewer once during setup.
 - About 8 GB of disk for the ROCm SDK, PyTorch and dependencies, plus about 16 GB for the text-encoder model.
 - At least 32 GB of RAM: the text encoder is read at full precision (about 16 GB) while loading, also when it
@@ -42,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File rocm\setup_venv.ps1
 ```
 
 This creates `.venv-rocm`, installs the ROCm SDK and PyTorch from `repo.radeon.com`, installs Kimodo and
-builds MotionCorrection with MSVC and pre-builds the viser web viewer (its own first-run build fails on
+builds MotionCorrection (with the Visual Studio it finds, or MinGW) and pre-builds the viser web viewer (its own first-run build fails on
 Windows). The last line it prints should name your Radeon card and its `gfx` architecture.
 
 ## Run
@@ -91,18 +91,21 @@ Both launchers dot-source `rocm\kimodo_env.ps1`, which changes only that PowerSh
 
 - `kimodo/viz/lbs.py`: linear blend skinning without the broadcasted batched matmul that returns wrong vertices
   on ROCm 7.2.1 / gfx1201 at real mesh sizes (77 joints, 10,000+ vertices). It is used by the SMPL-X skin and the
-  `skin_standard.npz` SOMA skin. The demo's default SOMA mesh (the "SOMA layer") is skinned on the CPU and was
-  never affected.
-- `kimodo/demo/app.py`, `kimodo/demo/queue_manager.py`: GPU error checks also recognise HIP runtime errors. After a
-  fatal GPU error the demo exits with code 1 instead of hanging with a corrupted GPU context; run the launcher
-  again to restart it.
+  `skin_standard.npz` SOMA skin, which is the demo's default body mesh. The optional "SOMA layer" mesh (a
+  checkbox in the demo) is skinned on the CPU and was never affected.
+- `kimodo/demo/app.py`, `kimodo/demo/queue_manager.py`: GPU error checks also recognise HIP runtime errors, so on
+  ROCm a fatal GPU error now makes the demo exit with code 1, as upstream does for CUDA errors, instead of
+  carrying on with a broken GPU context. Run the launcher again to restart it.
 - `kimodo/backend.py`: reports whether PyTorch is a ROCm or CUDA build, and picks the first GPU that is not
   integrated.
 - `kimodo/model/llm2vec/`: 8-bit / 4-bit text encoder on the GPU (`TEXT_ENCODER_QUANT`). The launchers
   choose 8-bit on cards with 12 GiB or more; Kimodo used without them keeps upstream's default.
-- `rocm/`: Windows setup script and launchers. `tests/`: CPU-vs-GPU parity tests.
+- `rocm/`: Windows setup script, launchers and pinned ROCm, PyTorch and bitsandbytes versions.
+- `tests/`: CPU-vs-GPU parity tests and tests for the launchers, the backend and the quantized encoder.
+  `.github/workflows/cpu-tests.yml` runs the CPU-only ones on Windows for every pull request.
 
-Results on NVIDIA GPUs and on CPU are unchanged and the same tests pass on CPU. The new skinning also uses
+Results on NVIDIA GPUs and on CPU are unchanged (the 8-bit encoder applies only through the ROCm launchers),
+and the same tests pass on CPU. The new skinning also uses
 less GPU memory and time than upstream's: for a 64-frame SMPL-X chunk on the RX 9070, 0.12 GiB and 19 ms
 instead of 2.6 GiB and 71 ms.
 
@@ -133,8 +136,9 @@ The launchers hide the warning about it (`HF_HUB_DISABLE_SYMLINKS_WARNING=1`).
 .venv-rocm\Scripts\python -m pytest -m "not gpu"   # CPU-only tests
 ```
 
-If your environment has a stale `HIP_VISIBLE_DEVICES`, clear it for the test shell first:
-`Remove-Item Env:HIP_VISIBLE_DEVICES`.
+The tests don't go through the launchers. If your environment has a stale `HIP_VISIBLE_DEVICES` or
+`CUDA_VISIBLE_DEVICES`, clear it for the test shell first:
+`Remove-Item Env:HIP_VISIBLE_DEVICES, Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue`.
 
 ## Licenses
 
