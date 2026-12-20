@@ -29,7 +29,8 @@ Other Radeon cards that AMD's Windows ROCm 7.2.1 supports should work, but are u
   MotionCorrection extension.
 - Node.js LTS (with npm) on PATH, to build the demo's 3D viewer once during setup.
 - About 8 GB of disk for the ROCm SDK, PyTorch and dependencies, plus about 16 GB for the text-encoder model.
-- At least 32 GB of RAM if the text encoder runs on the CPU (the default, see below).
+- At least 32 GB of RAM: the text encoder is read at full precision (about 16 GB) while loading, also when it
+  then runs on the GPU.
 - A Hugging Face account with access to `meta-llama/Meta-Llama-3-8B-Instruct`, logged in with `hf auth login`.
 
 ## Setup
@@ -61,28 +62,29 @@ Both launchers dot-source `rocm\kimodo_env.ps1`, which changes only that PowerSh
 - **`HIP_VISIBLE_DEVICES`** is reset and set to the first GPU that is not integrated. A stale value inherited from your
   environment (for example `1` on a machine where ROCm lists only one GPU) would otherwise hide the card.
   Set `KIMODO_HIP_DEVICE` to force a device index.
-- **`TEXT_ENCODER_DEVICE=cpu`** by default. The bf16 Llama-3-8B text encoder plus the motion model need about
-  17 GB of VRAM, more than a 16 GB card has. On the CPU, encoding a prompt is slower but only once per prompt.
-  If you have 24 GB or more of VRAM, set `$env:TEXT_ENCODER_DEVICE = "cuda"` before launching.
-- **`TEXT_ENCODER_QUANT`** (optional, `8bit` or `4bit`) puts a quantized text encoder on the GPU, so it fits on
-  a 12-16 GB card next to the motion model. Use it with `TEXT_ENCODER_DEVICE=cuda`:
+- **Text encoder:** by default the launchers run an **8-bit** Llama-3-8B text encoder **on the GPU**
+  (`TEXT_ENCODER_DEVICE=cuda`, `TEXT_ENCODER_QUANT=8bit`) when the selected card has 12 GiB of VRAM or more
+  and bitsandbytes is installed (setup installs it). Otherwise they use the full-precision encoder on the CPU.
+  The full-precision (bf16) encoder plus the motion model need about 17 GB of VRAM, more than a 16 GB card has.
+  Measured on an RX 9070, with the encoder loaded:
+
+  | Encoder | Settings | Time per prompt | RAM | VRAM | Embedding vs bf16 (cosine) |
+  |---|---|---|---|---|---|
+  | GPU, 8-bit (default) | `TEXT_ENCODER_QUANT=8bit` | 0.05 s | 1.8 GiB | 7.6 GiB | 0.998 |
+  | GPU, 4-bit | `TEXT_ENCODER_QUANT=4bit` | 0.03 s | 1.7 GiB | 4.4 GiB | 0.985 |
+  | CPU, bf16 | `TEXT_ENCODER_DEVICE=cpu` | 0.9 s | 13 GiB | 0 | 1 |
+
+  The 8-bit encoder is not upstream behaviour: with the same seed it moved the joints of a 5-second walk by
+  4 cm on average. For results identical to upstream, choose the CPU encoder before launching:
 
   ```powershell
-  $env:TEXT_ENCODER_DEVICE = "cuda"; $env:TEXT_ENCODER_QUANT = "8bit"
+  $env:TEXT_ENCODER_DEVICE = "cpu"
   powershell -ExecutionPolicy Bypass -File rocm\start_demo.ps1
   ```
 
-  Measured on an RX 9070, with the encoder loaded:
-
-  | Encoder | Time per prompt | RAM | VRAM | Embedding vs bf16 (cosine) |
-  |---|---|---|---|---|
-  | CPU, bf16 (default) | 0.9 s | 13 GiB | 0 | 1 |
-  | GPU, `8bit` | 0.05 s | 1.8 GiB | 7.6 GiB | 0.998 |
-  | GPU, `4bit` | 0.03 s | 1.7 GiB | 4.4 GiB | 0.985 |
-
-  With the same seed, the 8-bit encoder moved the joints of a 5-second walk by 4 cm on average. Loading still
-  reads the full-precision weights first, so a single `generate.ps1` run is not faster; the demo, which keeps
-  the encoder loaded, is where it pays off. Not upstream behaviour: leave it unset for identical results.
+  `TEXT_ENCODER_QUANT=none` on its own also means the CPU encoder; `8bit` or `4bit` on its own means the GPU.
+  On a card with 24 GB or more you can run the full-precision encoder on the GPU with
+  `$env:TEXT_ENCODER_DEVICE = "cuda"; $env:TEXT_ENCODER_QUANT = "none"`.
 - **`PYTORCH_ALLOC_CONF=expandable_segments:True`** reduces out-of-memory errors from fragmentation.
 
 ## What changed from upstream
@@ -96,7 +98,8 @@ Both launchers dot-source `rocm\kimodo_env.ps1`, which changes only that PowerSh
   again to restart it.
 - `kimodo/backend.py`: reports whether PyTorch is a ROCm or CUDA build, and picks the first GPU that is not
   integrated.
-- `kimodo/model/llm2vec/`: optional 8-bit / 4-bit text encoder (`TEXT_ENCODER_QUANT`, off by default).
+- `kimodo/model/llm2vec/`: 8-bit / 4-bit text encoder on the GPU (`TEXT_ENCODER_QUANT`). The launchers
+  choose 8-bit on cards with 12 GiB or more; Kimodo used without them keeps upstream's default.
 - `rocm/`: Windows setup script and launchers. `tests/`: CPU-vs-GPU parity tests.
 
 Results on NVIDIA GPUs and on CPU are unchanged and the same tests pass on CPU. The new skinning also uses
