@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the kimodo-rocm project.
 """SMPL-X skinning and joint mapping for visualization."""
 
 import os
@@ -11,6 +12,7 @@ import torch
 
 from kimodo.geometry import axis_angle_to_matrix
 from kimodo.skeleton import SMPLXSkeleton22, batch_rigid_transform
+from kimodo.viz.lbs import linear_blend_skin
 
 SKIN_NAME = "SMPLX_NEUTRAL.npz"
 BETA_NAME = "beta.npy"
@@ -237,13 +239,8 @@ class SMPLXSkin:
         # lbs_weights: [..., V, W]
 
         affine_mat = (posed_transform @ bind_rig_transform_inv)[..., :3, :]  # [..., J, 3, 4]
-        vs = (
-            affine_mat[..., self.lbs_indices, :, :]
-            @ torch.concat([bind_vertices, torch.ones_like(bind_vertices[..., 0:1])], dim=-1)[..., None, :, None]
-        )  # [..., V, W, 3, 1]
-        ws = lbs_weights[..., None, None]
-        resv = (vs * ws).sum(dim=-3).squeeze(-1)  # [..., V, 3]
-        return resv
+        # ROCm: the broadcasted batched matmul used here upstream is wrong on gfx1201; see kimodo/viz/lbs.py
+        return linear_blend_skin(affine_mat, bind_vertices, self.lbs_indices, lbs_weights)  # [..., V, 3]
 
     def skin(self, joint_rotmat, joint_pos, rot_is_global=False):
         """
