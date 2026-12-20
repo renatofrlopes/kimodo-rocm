@@ -51,3 +51,21 @@ def test_joints_from_global_rots_parity(gpu_device):
     )
 
     torch.testing.assert_close(gpu_out.cpu(), cpu_out, atol=1e-4, rtol=1e-4)
+
+
+@pytest.mark.gpu
+def test_soma77_long_clip_parity(gpu_device):
+    """Real 77-joint SOMA skeleton over a 300-frame clip (the ROCm LBS bug was size-dependent)."""
+    from kimodo.skeleton import SOMASkeleton77
+
+    skeleton = SOMASkeleton77()
+    parents = skeleton.joint_parents
+    torch.manual_seed(2)
+    rot_mats = random_rotations(300, len(parents))
+    joints = skeleton.neutral_joints.expand(300, -1, -1).contiguous()
+
+    cpu_out = batch_rigid_transform(rot_mats, joints, parents, 0)
+    gpu_out = batch_rigid_transform(rot_mats.to(gpu_device), joints.to(gpu_device), parents.to(gpu_device), 0)
+
+    for cpu_t, gpu_t in zip(cpu_out, gpu_out):
+        torch.testing.assert_close(gpu_t.cpu(), cpu_t, atol=1e-4, rtol=1e-4)
