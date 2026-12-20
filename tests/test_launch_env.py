@@ -64,3 +64,30 @@ def test_launcher_selects_a_discrete_gpu(gpu_device):
 def test_stale_hip_visible_devices_does_not_hide_gpu(gpu_device):
     """This machine shipped with a user-level HIP_VISIBLE_DEVICES=1 that hid the only ROCm GPU."""
     assert run_probe(HIP_VISIBLE_DEVICES="1")["AVAILABLE"] == "True"
+
+
+@pytest.mark.gpu
+def test_stale_cuda_visible_devices_does_not_hide_gpu(gpu_device):
+    """HIP on Windows also honours CUDA_VISIBLE_DEVICES; a stale value must not hide the card."""
+    assert run_probe(CUDA_VISIBLE_DEVICES="5")["AVAILABLE"] == "True"
+
+
+@pytest.mark.gpu
+def test_launch_env_describes_backend_once(gpu_device):
+    """kimodo_env.ps1 records the backend line so launchers don't import torch a second time."""
+    out = labelled(run_with_env('"DESC=$env:KIMODO_BACKEND_DESCRIPTION"'))
+    assert out["DESC"].startswith("torch ")
+
+
+def test_launcher_fails_when_executable_missing(tmp_path):
+    """A half-finished setup (no kimodo_gen.exe) must make the launcher exit non-zero."""
+    env = dict(os.environ, KIMODO_VENV=str(tmp_path))
+    result = subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "rocm" / "generate.ps1"), "--help"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=180,
+    )
+    assert result.returncode != 0
+    assert "kimodo_gen.exe" in result.stdout + result.stderr
