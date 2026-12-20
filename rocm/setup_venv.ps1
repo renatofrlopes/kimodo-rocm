@@ -45,7 +45,29 @@ $env:CMAKE_GENERATOR = "Visual Studio 17 2022"
 Invoke-Checked $Py @("-m", "pip", "install", (Join-Path $Root "MotionCorrection"))
 Remove-Item Env:CMAKE_GENERATOR
 
+# Pre-build viser's web client with the system Node.js. viser's own first-run build calls `npm`
+# without `.cmd` and fails on Windows with "WinError 193"; a finished build makes it skip that step.
+$ViserClient = & $Py -c "import viser, pathlib; print(pathlib.Path(viser.__file__).parent / 'client')"
+if (-not (Test-Path (Join-Path $ViserClient "build\index.html"))) {
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+        throw "Node.js (npm) is required to build the demo's 3D viewer. Install Node.js LTS and re-run."
+    }
+    Push-Location $ViserClient
+    try {
+        $ErrorActionPreference = "Continue"
+        & npm install --legacy-peer-deps
+        if ($LASTEXITCODE -ne 0) { throw "npm install failed in $ViserClient" }
+        & npx vite build --base ./ --outDir build
+        if ($LASTEXITCODE -ne 0) { throw "vite build failed in $ViserClient" }
+    } finally {
+        $ErrorActionPreference = "Stop"
+        Pop-Location
+    }
+}
+
 # Guard: a dependency must not have swapped the ROCm torch for a PyPI build.
 Invoke-Checked $Py @("-c", "import torch, sys; sys.exit(0 if torch.version.hip else 'torch is not a ROCm build: ' + torch.__version__)")
 Invoke-Checked $Py @("-c", "import motion_correction")
-Invoke-Checked $Py @("-c", "import kimodo.backend as b; print(b.describe())")
+# Same GPU selection as the launchers, so a stale HIP_VISIBLE_DEVICES doesn't hide the card here.
+. (Join-Path $PSScriptRoot "kimodo_env.ps1")
+Invoke-Checked $Py @("-W", "ignore", "-c", "import kimodo.backend as b; print(b.describe())")

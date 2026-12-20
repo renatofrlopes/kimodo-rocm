@@ -1,0 +1,27 @@
+# NOTICE for the kimodo-rocm port
+
+This project is a modified version of **Kimodo** by NVIDIA Corporation & Affiliates
+(https://github.com/nv-tlabs/kimodo), licensed under the Apache License, Version 2.0 (see `LICENSE`).
+It is an unofficial community port and is not affiliated with or endorsed by NVIDIA or AMD.
+
+## Files modified from upstream
+
+Each carries the line `# Modified for ROCm support by the kimodo-rocm project.`
+
+- `kimodo/viz/soma_skin.py`: skinning math replaced by `kimodo.viz.lbs.linear_blend_skin`.
+- `kimodo/viz/smplx_skin.py`: same.
+- `kimodo/demo/app.py`: GPU health check also recognises HIP (ROCm) runtime errors.
+- `pyproject.toml`: `test` extra and pytest configuration.
+- `.gitignore`: ignores the ROCm virtual environment and local outputs.
+
+## Files added
+
+`kimodo/backend.py`, `kimodo/viz/lbs.py`, `rocm/*`, `tests/*`, `README_ROCM.md`, this file, and
+`docs/superpowers/plans/2026-12-19-rocm-windows-port.md`.
+
+## Credits
+
+- The ROCm-safe skinning formula in `kimodo/viz/lbs.py` follows the workaround published by
+  **JadenChun** in the `rocm-wsl-port` branch of https://github.com/JadenChun/kimodo (Apache-2.0).
+- Using AMD's Windows ROCm PyTorch wheels with Python 3.12 follows the approach of
+  https://github.com/asafdubaa/nvidia-kimodo-amd-rocm (MIT). No code from it is included.
