@@ -11,6 +11,7 @@ Each carries the line `# Modified for ROCm support by the kimodo-rocm project.`
 - `kimodo/viz/soma_skin.py`: skinning math replaced by `kimodo.viz.lbs.linear_blend_skin`.
 - `kimodo/viz/smplx_skin.py`: same.
 - `kimodo/demo/app.py`, `kimodo/demo/queue_manager.py`: GPU error checks also recognise HIP (ROCm) runtime errors.
+- `README.md`: a note at the top pointing to `README_ROCM.md` (Markdown, so it has no comment header).
 - `pyproject.toml`: `test` extra and pytest configuration.
 - `.gitignore`: ignores the ROCm virtual environment and local outputs.
 

@@ -1,3 +1,9 @@
+> [!NOTE]
+> **This is kimodo-rocm, an unofficial fork that runs Kimodo on AMD Radeon GPUs** (native Windows, ROCm 7.2.1;
+> tested on RX 9070). For setup and launch instructions see **[README_ROCM.md](README_ROCM.md)**.
+> It is not affiliated with or endorsed by NVIDIA or AMD. The original project is
+> [nv-tlabs/kimodo](https://github.com/nv-tlabs/kimodo); the rest of this page is its README.
+
 <p align="center">
   <img src="./assets/banner.png" alt="Banner" width="100%">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-76B900.svg" alt="License"></a>
