@@ -25,7 +25,8 @@ Other Radeon cards that AMD's Windows ROCm 7.2.1 supports should work, but are u
 
 - Windows 11 and an AMD Adrenalin driver recent enough for ROCm 7.2.1.
 - Python 3.12 x64 (from python.org, or `uv python install 3.12`).
-- Visual Studio 2022 Build Tools (C++ workload) and CMake, to build the MotionCorrection extension.
+- Visual Studio 2019, 2022 or 2026 (or its Build Tools) with the C++ workload, and CMake, to build the
+  MotionCorrection extension.
 - Node.js LTS (with npm) on PATH, to build the demo's 3D viewer once during setup.
 - About 8 GB of disk for the ROCm SDK, PyTorch and dependencies, plus about 16 GB for the text-encoder model.
 - At least 32 GB of RAM if the text encoder runs on the CPU (the default, see below).
