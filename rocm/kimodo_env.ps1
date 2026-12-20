@@ -6,7 +6,8 @@
 #    is selected. Override with $env:KIMODO_HIP_DEVICE = "<index>".
 #  - KIMODO_BACKEND_DESCRIPTION: one line naming torch, HIP and the selected GPU, for the launchers to print.
 #  - TEXT_ENCODER_DEVICE: defaults to "cpu". The bf16 Llama-3-8B text encoder needs ~17 GB of VRAM
-#    together with the motion model, more than a 16 GB card has. Set it to "cuda" yourself on 24 GB+.
+#    together with the motion model, more than a 16 GB card has. Set it to "cuda" yourself on 24 GB+,
+#    or on 12-16 GB together with TEXT_ENCODER_QUANT=8bit (about 7.5 GiB) or 4bit (about 4.4 GiB).
 #  - PYTORCH_ALLOC_CONF: expandable segments reduce fragmentation-related out-of-memory errors.
 #  - KIMODO_VENV: path of the virtual environment (default: .venv-rocm in the repository).
 
