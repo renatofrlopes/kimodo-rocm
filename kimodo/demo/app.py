@@ -502,7 +502,7 @@ class Demo:
         return generation.compute_model_constraints_lst(session, model_bundle, num_frames, self.device)
 
     def check_cuda_health(self) -> bool:
-        """Check if CUDA is still functional.
+        """Check if the GPU (CUDA or ROCm/HIP) is still functional.
 
         Trigger auto-restart if corrupted.
         """
@@ -515,7 +515,7 @@ class Demo:
             if is_fatal_gpu_error(str(e)):
                 if self._cuda_healthy:
                     self._cuda_healthy = False
-                    print("FATAL: CUDA context is corrupted (device-side assert). " "The process must be restarted.")
+                    print("FATAL: GPU (CUDA/HIP) context is corrupted. The process must be restarted.")
                     self._trigger_restart()
                 return False
             raise
@@ -524,7 +524,7 @@ class Demo:
         """Exit the process so the HF Space (or systemd/Docker) can restart it."""
         import sys
 
-        print("Initiating automatic restart due to unrecoverable CUDA error...")
+        print("Exiting due to an unrecoverable GPU (CUDA/HIP) error...")
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(1)
@@ -544,7 +544,7 @@ class Demo:
         real_robot_rotations: bool = False,
     ) -> None:
         if not self._cuda_healthy:
-            raise RuntimeError("CUDA is in a corrupted state. The space is restarting...")
+            raise RuntimeError("The GPU (CUDA/HIP) is in a corrupted state. The demo must be restarted.")
 
         locked = self._generation_lock.acquire(blocking=False)
         if not locked:
