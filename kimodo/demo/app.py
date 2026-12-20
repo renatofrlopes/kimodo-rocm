@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the kimodo-rocm project.
 
 import base64
 import os
@@ -50,6 +51,15 @@ from .config import (
 from .embedding_cache import CachedTextEncoder
 from .queue_manager import QueueManager, UserQueue
 from .state import ClientSession, ModelBundle
+
+
+# Substrings of runtime errors that leave the GPU context unusable (CUDA and ROCm/HIP spellings).
+_FATAL_GPU_ERROR_MARKERS = ("device-side assert", "CUDA error", "HIP error", "hipError")
+
+
+def is_fatal_gpu_error(message: str) -> bool:
+    """True if an error message means the CUDA/HIP context is corrupted and the process must restart."""
+    return any(marker in message for marker in _FATAL_GPU_ERROR_MARKERS)
 
 
 class Demo:
@@ -510,7 +520,7 @@ class Demo:
             torch.tensor([1.0], device=self.device) + torch.tensor([1.0], device=self.device)
             return True
         except RuntimeError as e:
-            if "device-side assert" in str(e) or "CUDA error" in str(e):
+            if is_fatal_gpu_error(str(e)):
                 if self._cuda_healthy:
                     self._cuda_healthy = False
                     print("FATAL: CUDA context is corrupted (device-side assert). " "The process must be restarted.")
